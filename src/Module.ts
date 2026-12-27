@@ -18,6 +18,7 @@ import * as NodeType from './ast/nodes/NodeType';
 import type Program from './ast/nodes/Program';
 import type { ExpressionEntity } from './ast/nodes/shared/Expression';
 import VariableDeclaration from './ast/nodes/VariableDeclaration';
+import type ChildScope from './ast/scopes/ChildScope';
 import ModuleScope from './ast/scopes/ModuleScope';
 import type { ObjectPath } from './ast/utils/PathTracker';
 import { type EntityPathTracker, UNKNOWN_PATH } from './ast/utils/PathTracker';
@@ -153,6 +154,7 @@ export interface AstContext {
 	newlyIncludedVariableInits: Set<ExpressionEntity>;
 	options: NormalizedInputOptions;
 	requestTreeshakingPass: () => void;
+	syntheticNamespaceScopes?: Set<ChildScope>;
 	traceExport: (
 		name: string,
 		options?: { probe?: boolean; probeRoot?: boolean }
@@ -866,7 +868,8 @@ export default class Module {
 							unescapeExportName(name),
 							this.getSyntheticNamespace()
 						)
-				)
+				),
+				{ syntheticFallback: true }
 			];
 		}
 
@@ -1486,6 +1489,7 @@ export default class Module {
 				options: PartialRequired<VariableOptions, 'exportOrReexportModules' | 'sideEffectModules'>
 		  ] {
 		let foundSyntheticDeclaration: SyntheticNamedExportVariable | null = null;
+		let syntheticFallback = false;
 		const foundInternalDeclarations = new Map<Variable, Module>();
 		const foundExternalDeclarations = new Set<ExternalVariable>();
 		const sideEffectModules = new Set<Module>();
@@ -1514,6 +1518,7 @@ export default class Module {
 			} else if (variable instanceof SyntheticNamedExportVariable) {
 				if (!foundSyntheticDeclaration) {
 					foundSyntheticDeclaration = variable;
+					syntheticFallback = !!options?.syntheticFallback;
 				}
 			} else if (variable) {
 				foundInternalDeclarations.set(variable, module);
@@ -1560,7 +1565,10 @@ export default class Module {
 			];
 		}
 		if (foundSyntheticDeclaration) {
-			return [foundSyntheticDeclaration, { exportOrReexportModules, sideEffectModules }];
+			return [
+				foundSyntheticDeclaration,
+				{ exportOrReexportModules, sideEffectModules, syntheticFallback }
+			];
 		}
 		return [null];
 	}
@@ -1680,6 +1688,7 @@ interface VariableOptions {
 	indirectExternal?: boolean;
 	missingButExportExists?: boolean;
 	sideEffectModules?: Set<Module>;
+	syntheticFallback?: boolean;
 }
 
 const sortExportedVariables = ([a]: [string, Variable], [b]: [string, Variable]) =>

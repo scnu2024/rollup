@@ -54,6 +54,7 @@ import { makeLegal } from './utils/identifierHelpers';
 import {
 	defaultInteropHelpersByInteropType,
 	DOCUMENT_CURRENT_SCRIPT,
+	GET_SYNTHETIC_NAMESPACE_VARIABLE,
 	HELPER_NAMES,
 	isDefaultAProperty,
 	namespaceInteropHelpersByInteropType
@@ -1749,6 +1750,13 @@ export default class Chunk {
 			}
 			if (includedNamespaces.has(module)) {
 				module.namespace.prepare(accessedGlobalsByScope);
+			}
+			const { syntheticNamespaceScopes } = module.scope.context;
+			if (syntheticNamespaceScopes) {
+				module.scope.addAccessedGlobals(['Array'], accessedGlobalsByScope);
+				for (const scope of syntheticNamespaceScopes) {
+					scope.addAccessedGlobals([GET_SYNTHETIC_NAMESPACE_VARIABLE], accessedGlobalsByScope);
+				}
 			}
 		}
 	}

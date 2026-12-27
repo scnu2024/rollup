@@ -8,6 +8,7 @@ const INTEROP_NAMESPACE_COMPAT_VARIABLE = '_interopNamespaceCompat';
 const INTEROP_NAMESPACE_DEFAULT_VARIABLE = '_interopNamespaceDefault';
 export const INTEROP_NAMESPACE_DEFAULT_ONLY_VARIABLE = '_interopNamespaceDefaultOnly';
 export const MERGE_NAMESPACES_VARIABLE = '_mergeNamespaces';
+export const GET_SYNTHETIC_NAMESPACE_VARIABLE = '_getSyntheticNamespace';
 export const DOCUMENT_CURRENT_SCRIPT = '_documentCurrentScript';
 
 export const defaultInteropHelpersByInteropType: Record<InteropType, string | null> = {
@@ -73,6 +74,14 @@ const HELPER_GENERATORS: Record<
 > = {
 	[DOCUMENT_CURRENT_SCRIPT](_t, { _, n }) {
 		return `var ${DOCUMENT_CURRENT_SCRIPT}${_}=${_}typeof document${_}!==${_}'undefined'${_}?${_}document.currentScript${_}:${_}null;${n}`;
+	},
+	[GET_SYNTHETIC_NAMESPACE_VARIABLE](t, { _, n }) {
+		// Return the receiver so getters and method calls keep their original `this`.
+		return (
+			`function ${GET_SYNTHETIC_NAMESPACE_VARIABLE}(e,${_}k)${_}{${n}` +
+			`${t}return e${_}&&${_}typeof e${_}!==${_}'string'${_}&&${_}!Array.isArray(e)${_}&&${_}Object.prototype.propertyIsEnumerable.call(e,${_}k)${_}?${_}e${_}:${_}Object.create(null);${n}` +
+			`}${n}${n}`
+		);
 	},
 	[INTEROP_DEFAULT_COMPAT_VARIABLE](_t, snippets, liveBindings) {
 		const { _, getDirectReturnFunction, n } = snippets;
@@ -176,7 +185,7 @@ const HELPER_GENERATORS: Record<
 	},
 	[MERGE_NAMESPACES_VARIABLE](t, snippets, liveBindings, freeze, symbols) {
 		const { _, cnst, n } = snippets;
-		const useForEach = cnst === 'var' && liveBindings;
+		const useForEach = cnst === 'var' || !liveBindings;
 		return (
 			`function ${MERGE_NAMESPACES_VARIABLE}(n, m)${_}{${n}` +
 			`${t}${loopOverNamespaces(

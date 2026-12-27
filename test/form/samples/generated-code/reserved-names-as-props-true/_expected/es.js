@@ -5,6 +5,10 @@ export { function as bar, default as void } from 'external';
 import * as defaultOnly from 'externalDefaultOnly';
 import someDefault from 'external2';
 
+function _getSyntheticNamespace(e, k) {
+	return e && typeof e !== 'string' && !Array.isArray(e) && Object.prototype.propertyIsEnumerable.call(e, k) ? e : Object.create(null);
+}
+
 function _mergeNamespaces(n, m) {
 	m.forEach(function (e) {
 		e && typeof e !== 'string' && !Array.isArray(e) && Object.keys(e).forEach(function (k) {
@@ -29,7 +33,7 @@ var ns = /*#__PURE__*/_mergeNamespaces({
 	default: other
 }, [other]);
 
-console.log(ns, other.foo, other.function, other["some-prop"], _function, someDefault, defaultOnly);
+console.log(ns, (_getSyntheticNamespace(other, "foo").foo), (_getSyntheticNamespace(other, "function").function), (_getSyntheticNamespace(other, "some-prop")["some-prop"]), _function, someDefault, defaultOnly);
 console.log(import.meta['function'], import.meta['some-prop']);
 
 let f = 1;

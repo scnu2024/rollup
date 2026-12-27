@@ -12,6 +12,10 @@ System.register('bundle', ['external', 'externalDefaultOnly', 'external2'], (fun
 		}],
 		execute: (function () {
 
+			function _getSyntheticNamespace(e, k) {
+				return e && typeof e !== 'string' && !Array.isArray(e) && Object.prototype.propertyIsEnumerable.call(e, k) ? e : Object.create(null);
+			}
+
 			function _mergeNamespaces(n, m) {
 				m.forEach(function (e) {
 					e && typeof e !== 'string' && !Array.isArray(e) && Object.keys(e).forEach(function (k) {
@@ -36,7 +40,7 @@ System.register('bundle', ['external', 'externalDefaultOnly', 'external2'], (fun
 				default: other
 			}, [other]);
 
-			console.log(ns, other.foo, other.function, other["some-prop"], _function, someDefault, defaultOnly);
+			console.log(ns, (_getSyntheticNamespace(other, "foo").foo), (_getSyntheticNamespace(other, "function").function), (_getSyntheticNamespace(other, "some-prop")["some-prop"]), _function, someDefault, defaultOnly);
 			console.log(module.meta.function, module.meta["some-prop"]);
 
 			let f = exports("function", 1);

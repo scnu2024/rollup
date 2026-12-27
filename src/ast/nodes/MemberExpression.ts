@@ -1,7 +1,7 @@
 import type MagicString from 'magic-string';
-import type { AstContext } from '../../Module';
 import type { NormalizedTreeshakingOptions } from '../../rollup/types';
 import { BLANK, EMPTY_ARRAY } from '../../utils/blank';
+import { GET_SYNTHETIC_NAMESPACE_VARIABLE } from '../../utils/interopHelpers';
 import { LOGLEVEL_WARN } from '../../utils/logging';
 import { logIllegalImportReassignment, logMissingExport } from '../../utils/logs';
 import type { NodeRenderOptions, RenderOptions } from '../../utils/renderHelpers';
@@ -36,6 +36,7 @@ import ExportDefaultVariable from '../variables/ExportDefaultVariable';
 import ExternalVariable from '../variables/ExternalVariable';
 import type NamespaceVariable from '../variables/NamespaceVariable';
 import type { PromiseHandler } from '../variables/PromiseHandler';
+import SyntheticNamedExportVariable from '../variables/SyntheticNamedExportVariable';
 import type Variable from '../variables/Variable';
 import Identifier from './Identifier';
 import Literal from './Literal';
@@ -113,6 +114,7 @@ export default class MemberExpression
 	declare propertyKey: ObjectPathKey;
 	declare type: NodeType.tMemberExpression;
 	promiseHandler: PromiseHandler | null = null;
+	declare syntheticNamespace?: Variable;
 	variable: Variable | null = null;
 	declare protected assignmentInteraction: NodeInteractionAssigned;
 	declare private accessInteraction: NodeInteractionAccessed;
@@ -169,11 +171,7 @@ export default class MemberExpression
 			baseVariable = baseVariable.getOriginalNamespaceVariable() || baseVariable;
 		}
 		if (baseVariable?.isNamespace) {
-			const resolvedVariable = resolveNamespaceVariables(
-				baseVariable,
-				path!.slice(1),
-				this.scope.context
-			);
+			const resolvedVariable = resolveNamespaceVariables(baseVariable, path!.slice(1), this);
 			const isDelete = this.isDeleteTarget();
 			if (!resolvedVariable || this.assignmentInteraction || isDelete) {
 				this.deleteOfMissingNamespaceMember = isDelete && resolvedVariable === 'undefined';
@@ -417,6 +415,9 @@ export default class MemberExpression
 		this.included = true;
 		if (!this.deoptimized) this.applyDeoptimizations();
 		if (this.variable) {
+			if (this.syntheticNamespace) {
+				(this.scope.context.syntheticNamespaceScopes ??= new Set()).add(this.scope);
+			}
 			this.scope.context.includeVariableInModule(this.variable, EMPTY_PATH, context);
 		} else if (!this.isUndefined) {
 			this.object.includePath([this.propertyKey], context);
@@ -513,9 +514,17 @@ export default class MemberExpression
 	): void {
 		if (this.variable || this.isUndefined) {
 			const {
-				snippets: { getPropertyAccess }
+				snippets: { _, getPropertyAccess }
 			} = options;
-			let replacement = this.variable ? this.variable.getName(getPropertyAccess) : 'undefined';
+			let replacement: string;
+			if (this.syntheticNamespace && this.variable) {
+				const name = this.variable.name;
+				const receiver = this.syntheticNamespace.getName(getPropertyAccess);
+				// Parentheses keep `new ns.Constructor()` from constructing the helper.
+				replacement = `(${GET_SYNTHETIC_NAMESPACE_VARIABLE}(${receiver},${_}${JSON.stringify(name)})${getPropertyAccess(name)})`;
+			} else {
+				replacement = this.variable ? this.variable.getName(getPropertyAccess) : 'undefined';
+			}
 			if (renderedParentType && isCalleeOfRenderedParent) replacement = '0, ' + replacement;
 			code.overwrite(this.start, this.end, replacement!, {
 				contentOnly: true,
@@ -647,7 +656,7 @@ export default class MemberExpression
 function resolveNamespaceVariables(
 	baseVariable: Variable,
 	path: PathWithPositions,
-	astContext: AstContext
+	memberExpression: MemberExpression
 ): Variable | 'undefined' | null {
 	if (path.length === 0) return baseVariable;
 	if (!baseVariable.isNamespace || baseVariable instanceof ExternalVariable) return null;
@@ -657,8 +666,17 @@ function resolveNamespaceVariables(
 	const [variable, options] = context.traceExport(exportName, { probe: true, probeRoot: true });
 	// The external export set is unknown, so the member must stay a dynamic access.
 	if (variable && options?.indirectExternal) return null;
+	if (
+		options?.syntheticFallback &&
+		variable instanceof SyntheticNamedExportVariable &&
+		path.length === 1
+	) {
+		if (exportName === 'default') return 'undefined';
+		memberExpression.syntheticNamespace = variable.syntheticNamespace;
+	}
 	if (!variable) {
 		if (path.length === 1) {
+			const astContext = memberExpression.scope.context;
 			const fileName = (baseVariable as NamespaceVariable).context.fileName;
 			astContext.log(
 				LOGLEVEL_WARN,
@@ -674,5 +692,5 @@ function resolveNamespaceVariables(
 		}
 		return null;
 	}
-	return resolveNamespaceVariables(variable, path.slice(1), astContext);
+	return resolveNamespaceVariables(variable, path.slice(1), memberExpression);
 }

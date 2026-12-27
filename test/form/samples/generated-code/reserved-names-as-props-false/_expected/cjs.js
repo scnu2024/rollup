@@ -6,6 +6,10 @@ var external = require('external');
 var defaultOnly = require('externalDefaultOnly');
 var someDefault = require('external2');
 
+function _getSyntheticNamespace(e, k) {
+	return e && typeof e !== 'string' && !Array.isArray(e) && Object.prototype.propertyIsEnumerable.call(e, k) ? e : Object.create(null);
+}
+
 function _interopDefault (e) { return e && e.__esModule ? e : { default: e }; }
 
 function _interopNamespaceDefaultOnly (e) { return Object.freeze({ __proto__: null, default: e }); }
@@ -56,7 +60,7 @@ var ns = /*#__PURE__*/_mergeNamespaces({
 	default: other
 }, [other]);
 
-console.log(ns, other.foo, other["function"], other["some-prop"], external["function"], someDefault__default["default"], defaultOnly__namespace);
+console.log(ns, (_getSyntheticNamespace(other, "foo").foo), (_getSyntheticNamespace(other, "function")["function"]), (_getSyntheticNamespace(other, "some-prop")["some-prop"]), external["function"], someDefault__default["default"], defaultOnly__namespace);
 console.log(undefined, undefined);
 
 exports["function"] = 1;
